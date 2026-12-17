@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kabootar-postgres
+    environment:
+      POSTGRES_USER: kabootar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kabootar_secret}
+      POSTGRES_DB: kabootar_konect
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kabootar -d kabootar_konect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: kabootar-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      UDP_RELAY_PORT: 51820
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      DATABASE_URL: postgres://kabootar:${POSTGRES_PASSWORD:-kabootar_secret}@postgres:5432/kabootar_konect
+      JWT_SECRET: ${JWT_SECRET:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4000}
+    ports:
+      - "4000:4000"
+      - "51820:51820/udp"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
